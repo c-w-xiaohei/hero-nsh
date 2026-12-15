@@ -37,6 +37,10 @@ function dragStates(app: App): boolean[] {
   return callsOf(app, "drag-state").map((args) => args[0] as boolean);
 }
 
+function onChangeHues(app: App): number[] {
+  return callsOf(app, "onChange").map((args) => Number(args[0]));
+}
+
 type CtxEnv = { id: string; panKeys: number; panActive: boolean };
 
 /** The `ctx-env` records one part's `SeamProbe` has written so far. */
@@ -125,6 +129,30 @@ describe("color-slider mobile headless", () => {
       expect(dragStates(app).at(-1)).toBe(false);
       expect(callsOf(app, "onChangeEnd")).toHaveLength(1);
     }
+  });
+
+  // adapt-sheets/color-slider.md M-003 (A-003), movement half: a plain 80 pt
+  // thumb drag moves the hue from 180 to ~276, and a 60 pt track drag from
+  // the track's centre drops it below 180 — each with exactly one
+  // `onChangeEnd`. Deterministic here; the dual-target row keeps only the
+  // claim-ownership assertions, because a loaded emulator can hand the
+  // engine a drag whose moves all land after the pan's grant and the hue
+  // then never leaves its start (observed on both 0.7.1 and 0.9).
+  test("M-003 touch: an axial thumb drag moves the hue and a track drag moves it back", async () => {
+    const app = await openSlider("mobile", {
+      scope: "touch",
+      probe: "1",
+      value: "hsl(180, 100%, 50%)",
+    });
+    await app.waitUntil(() => callsOf(app, "ctx-env").length >= 2);
+
+    await app.drag("id:thumb", { x: 80, y: 0 });
+    expect(onChangeHues(app).at(-1)!).toBeGreaterThan(235);
+    expect(callsOf(app, "onChangeEnd")).toHaveLength(1);
+
+    await app.drag("id:track", { x: -60, y: 0 });
+    expect(onChangeHues(app).at(-1)!).toBeLessThan(180);
+    expect(callsOf(app, "onChangeEnd")).toHaveLength(2);
   });
 
   // adapt-sheets/color-slider.md M-004 (A-003, A-004): inside a real
