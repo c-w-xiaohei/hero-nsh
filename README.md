@@ -26,11 +26,15 @@ An app needs no `"tailwind"` block: the colors and `radius-field` come from the 
 
 ## Quick start
 
-Install NSH (0.7.1 or later):
+Install NSH (0.9.0 or later):
 
 ```sh
 curl -fsSL https://nsh.dev/install.sh | sh
 ```
+
+Upgrading from 0.7.x: reinstall with the same script — the 0.7 updater wrote the distribution to `~/nsh` instead of
+`~/.nsh` (nsh#4002), so a plain in-place upgrade can leave a stale binary on the path. Since 0.9, upgrading NSH
+itself is `nsh upgrade` (`nsh update` no longer plays that role).
 
 Add the package to your app:
 
@@ -69,11 +73,11 @@ mount(() => (
 
 ## Requirements
 
-- NSH 0.7.1 or later. NSH reads the version an app is written for from `nsh.json`; declaring it turns a version
+- NSH 0.9.0 or later. NSH reads the version an app is written for from `nsh.json`; declaring it turns a version
   mismatch into one line instead of type errors:
 
 ```json
-{ "nsh": ">=0.7" }
+{ "nsh": ">=0.9" }
 ```
 
 - For the browser target, add its runtime once: `nsh component add web`.

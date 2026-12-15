@@ -13,20 +13,20 @@
 let
   inherit (pkgs) lib stdenvNoCC;
 
-  version = "0.7.1";
+  version = "0.9.0";
 
   releases = {
     x86_64-linux = {
       asset = "nsh-linux-x86_64.tar.gz";
-      hash = "sha256-BEV606U8kbZu/O5TeWjFr3yQ3yXPYcGNURNezAUeIrM=";
+      hash = "sha256-1v2HvtZHKZuvvoHamx9dZaA15MivQgojfChcvWMs0gA=";
     };
     aarch64-linux = {
       asset = "nsh-linux-arm64.tar.gz";
-      hash = "sha256-ARCZMpNCvJYckIneLHwczdYMAXe3fYEoR1aGbCCH67s=";
+      hash = "sha256-W5s9h+fXEEE76mOzpQ8WkG2jedL1GAqQMankIq5URaA==";
     };
     aarch64-darwin = {
       asset = "nsh-macos-arm64.tar.gz";
-      hash = "sha256-KONJtZwLRulkAQyPhYp4r1200mAS0hPAPRXOKN3/BlA=";
+      hash = "sha256-7tVM5b3K/uM/zJnWMgO1v8rkeMuAXHLfNci2WqJ6mRM==";
     };
   };
 
@@ -47,7 +47,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     })
     (pkgs.fetchurl {
       url = "${releaseUrl}/nsh-web.tar.gz";
-      hash = "sha256-qC8xAid1y4gmf6V1SGZcjafbpLYvBEpJRcFzl/8LmdY=";
+      hash = "sha256-JbC5QHmcIhxwtUoeRxaAj84tHIRPhCFtRvO92o7Psy8=";
     })
   ];
 

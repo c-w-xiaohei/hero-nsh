@@ -322,8 +322,11 @@ export function Tab(props: TabProps): JSX.Element | null {
 
   /* -------------------------------------------------------------------------------------------
    * Focus: `createSelectableItem` owns the focused key, the tab moves its own
-   * keyboard focus when it holds it, as Kobalte's item does. On Windows this is
-   * a no-op (port sheet §8).
+   * keyboard focus when it holds it, as Kobalte's item does. `ViewRef.focus()`
+   * has been wired on Windows since the desktop host learned focus stops (the
+   * 0.4.0-era registration in port sheet §8 was retired in NSH 0.9 — only the
+   * upstream doc comment never admitted it), and since 0.8 Return/Space also
+   * activate the focused control there (nsh#3552).
    * ----------------------------------------------------------------------------------------- */
   let node: ViewRef | undefined;
 
@@ -505,8 +508,17 @@ export function Tab(props: TabProps): JSX.Element | null {
 
   const handleBlur = () => {
     pointerFocusPending = false;
-    focused.set(false);
+    // The collection's focused key clears before the tab's own focus signal:
+    // the first write re-runs the focus effect synchronously, and with the
+    // key already gone `selectable.isFocused()` reads false and the effect
+    // returns early. In the other order it would still read true while
+    // `focused()` already read false — the exact shape of "the tab lost the
+    // keyboard focus and is owed it back" — and `node.focus()` would steal
+    // the focus back from whatever the user pressed into (an input inside a
+    // dialog, the pingback report; upstream's 0.8+ popup auto-focus made the
+    // path common, nsh#3719).
     selectable.onBlur();
+    focused.set(false);
 
     local.onBlur?.();
     local.onFocusChange?.(false);

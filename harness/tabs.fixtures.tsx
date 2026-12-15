@@ -1,6 +1,6 @@
 import { effect, host, mount, platform, signal, Text, View } from "nsh";
 import type { JSX, ViewRef } from "nsh";
-import { Tabs } from "@heroui/react";
+import { Input, Label, Tabs, TextField } from "@heroui/react";
 import { EnvironmentScope, PressableFeedbackContext } from "@heroui/react";
 import type { PressableFeedbackContextValue, TabRenderProps } from "@heroui/react";
 import { TabsContext } from "../src/components/tabs/tabs-context";
@@ -32,6 +32,8 @@ import { probe } from "@scenario/probe";
  *   kobalte-focus-ring      every tab renders its `isFocusVisible` render value
  *                           as visible text, so the focus ring's presence is
  *                           observable without computed style (X-002, X-003)
+ *   kobalte-input-station   the plain shape with a text input behind the
+ *                           group (X-004, the pingback blur regression)
  *
  * `nsh/test` has no `document.activeElement`, so each tab records a focus event
  * and a pressable `after` station sits behind the group: Tab that leaves the
@@ -668,7 +670,63 @@ function Case(props: { name: string }) {
     return <FocusTabs />;
   }
 
+  if (name === "kobalte-input-station") {
+    return <InputStationTabs />;
+  }
+
   return <HeroTabs />;
+}
+
+/* The `kobalte-plain` shape with a text input behind the group instead of the
+ * bare `after` station (X-004, the pingback regression): the blur of a focused
+ * tab must not steal the keyboard focus back from the input the user pressed
+ * into. The input reports its focus through the className render prop and
+ * focus/blur probes, and `app.type` is the physical proof it still holds the
+ * keyboard. */
+function InputStationTabs() {
+  const recordInput = probe("input-class");
+
+  return (
+    <View class="w-[480px]">
+      <Tabs
+        defaultSelectedKey="overview"
+        onSelectionChange={(key: string | number) => probe("selectionChange")(key)}
+      >
+        <Tabs.ListContainer>
+          <Tabs.List aria-label="Options">
+            {TAB_IDS.map((id) => (
+              <Tabs.Tab
+                id={id}
+                onFocus={() => probe("focus")(id)}
+                onBlur={() => probe("tab-blur")(id)}
+              >
+                {TAB_LABELS[id]}
+                <Tabs.Indicator />
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+        </Tabs.ListContainer>
+        {TAB_IDS.map((id) => (
+          <Tabs.Panel id={id}>
+            <Text>{`${TAB_LABELS[id]} panel`}</Text>
+          </Tabs.Panel>
+        ))}
+      </Tabs>
+      <TextField name="ping">
+        <Label>Ping</Label>
+        <Input
+          testID="ping"
+          onFocus={() => probe("focus")("ping")}
+          onBlur={() => probe("blur")("ping")}
+          className={({ isFocused }) => {
+            recordInput({ isFocused: isFocused() });
+
+            return "";
+          }}
+        />
+      </TextField>
+    </View>
+  );
 }
 
 /**

@@ -1,4 +1,5 @@
 import { expect, open, test } from "nsh/test";
+import { callsOf } from "../../helpers/calls";
 import type { ScenarioOptions } from "../../helpers/open-scenario";
 import { focusTrail, panelText, selectionCalls } from "../../testers/tabs";
 
@@ -8,14 +9,17 @@ import { focusTrail, panelText, selectionCalls } from "../../testers/tabs";
  * HeroUI's API and to NSH's view model per port sheet 4b (T-011 … T-015,
  * T-017, T-018, T-019), plus the X-002 / X-003 focus-ring regressions.
  *
- * Why this file is `.web.`: NSH 0.4.0's Win32 host gives keyboard focus only to
- * an Input — Tab walks text fields, `ref.focus()` on a view is a no-op and
- * Return / Space do not activate a focused view
- * (`crates/nsh-platform-windows/src/input.rs:997-1053`, `mount.rs:440`;
- * `crates/nsh-core/src/props.rs:365`). Every case here starts with Tab.
- * Approved difference "Windows keyboard focus and activation (NSH 0.4.0 host
- * gap)", port sheet section 8. macOS and the web both move focus with Tab; the
- * pointer cases stay in tabs.kobalte.test.tsx.
+ * Why this file is `.web.`: every case here starts with Tab, and the fixture
+ * reads focus through a per-tab event trail, which is cheapest to assert on
+ * the web host. The historical registration — "NSH 0.4.0's Win32 host gives
+ * keyboard focus only to an Input, `ref.focus()` on a view is a no-op and
+ * Return / Space do not activate a focused view" — is retired since NSH 0.9:
+ * `ViewRef.focus()` was in fact wired on Windows since the 0.6.x focus-stop
+ * chain (only upstream's doc comment never admitted it) and 0.8's #3552 made
+ * Return/Space activate the focused control there (port sheet section 8).
+ * Whether these cases now also pass on the Windows lane is a re-test
+ * question, out of this file's scope. macOS and the web both move focus with
+ * Tab; the pointer cases stay in tabs.kobalte.test.tsx.
  *
  * `document.activeElement` has no query, so the fixture records a focus event
  * per tab and puts a pressable `after` station behind the group: Tab that
@@ -269,5 +273,41 @@ test("X-003 restores the focus ring on a keyboard move after a pointer press", a
 
   expect(app.shows("text:Ring reports")).toBe(true);
   expect(app.shows("text:NoRing analytics")).toBe(true);
+});
+
+// Regression (the pingback report, fixed in this round): src/components/tabs/
+// tab.tsx `handleBlur` clears the collection's focused key before the tab's
+// own focus signal. In the other order the first write re-ran the focus
+// effect synchronously with `selectable.isFocused()` still true and
+// `focused()` already false — the exact shape of "the tab is owed the
+// keyboard focus back" — and `node.focus()` stole the focus back from the
+// input the user had just pressed into. Here Tab focuses the first tab, a
+// press into the input blurs it once, and the input holds the keyboard: no
+// second focus event lands on the tab, the input's render value still reads
+// focused and `app.type` lands in it.
+test("X-004 pressing into an input does not lose the focus back to the blurred tab", async () => {
+  const app = await openFixture("kobalte-input-station", { platform: "web" });
+
+  await app.keyboard.press("tab");
+
+  expect(focusTrail(app)).toEqual(["overview"]);
+
+  await app.press("id:ping");
+
+  expect(focusTrail(app)).toEqual(["overview", "ping"]);
+
+  const records = callsOf(app, "input-class").map(
+    (args) => args[0] as { isFocused: boolean },
+  );
+  const last = records[records.length - 1];
+
+  if (!last) throw new Error("the Input className render prop recorded nothing");
+
+  expect(last.isFocused).toBe(true);
+
+  await app.type("id:ping", "hello");
+
+  expect(callsOf(app, "blur")).toHaveLength(0);
+  expect(focusTrail(app)).toEqual(["overview", "ping"]);
 });
 

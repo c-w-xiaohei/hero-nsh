@@ -53,6 +53,15 @@ test("T-007 opens with an opacity and transform only animation", async () => {
 // which is the same presence `data-exiting` marks upstream. The animation name,
 // `animationFillMode` and the opacity/transform property list are the exit-frame
 // screenshots (out of this phase's acceptance, _common.md).
+//
+// NSH 0.9 alignment (#4532/#4576, probed): an exiting popover leaves the
+// accessibility tree the moment it starts exiting, so a role query no longer
+// sees it — but the visual tree holds the content for the full 100 ms, which
+// is exactly the exit-hold presence this test ports. The hold is read through
+// the options' texts, and the role query becomes the positive assertion that
+// the exiting popover is not announced. Measured on `--target web`: after
+// Escape `text:Cat` is still on screen, `role:option[Cat]` is already gone;
+// past the hold both are gone.
 test("T-008 closes with an opacity and transform animation", async () => {
   const app = await openCase("autocomplete/default");
 
@@ -60,10 +69,12 @@ test("T-008 closes with an opacity and transform animation", async () => {
 
   await app.keyboard.press("escape");
 
-  expect(autocomplete.getListbox(app)).toBe(true);
+  expect(app.shows("text:Cat")).toBe(true);
+  expect(autocomplete.getListbox(app)).toBe(false);
 
   await settle(app);
 
+  expect(app.shows("text:Cat")).toBe(false);
   expect(autocomplete.getListbox(app)).toBe(false);
 });
 

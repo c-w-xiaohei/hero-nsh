@@ -42,13 +42,20 @@ test("T-020 exposes stacked toasts with newest frontmost and indexed", async () 
 // no inert, so a hidden toast's controls stay in the Tab order — registered in
 // section 8). HeroUI renders past maxVisibleToasts and hides, so both toasts
 // stay in the tree with their texts; Tab still reaches only the frontmost one.
+//
+// NSH 0.9 alignment (#4532/#4576): a role query no longer sees a view hidden
+// from assistive technology, and the toast beyond `maxVisibleToasts` is
+// exactly that — R-032 drops it from the accessibility tree, so `role:alert`
+// counts 1, which is the positive assertion the hidden toast is not
+// announced. Both texts still render in the visual tree (the hidden toast is
+// collapsed, not unmounted), and Tab still reaches only the frontmost one.
 test("T-021 exposes data-hidden on toasts beyond maxVisibleToasts", async () => {
   const app = await openToast("focus-stack", {
     params: { count: 2, maxVisible: 1 },
     platform: "web",
   });
 
-  expect(app.count("role:alert")).toBe(2);
+  expect(app.count("role:alert")).toBe(1);
   expect(app.shows("text:First")).toBe(true);
   expect(app.shows("text:Second")).toBe(true);
 
