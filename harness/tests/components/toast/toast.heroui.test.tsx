@@ -115,7 +115,10 @@ test("T-012 calls onClose when the close button is pressed", async () => {
 // heroui/packages/react/tests/components/toast/toast.test.tsx:237
 // Ported (port sheet T-013): upstream sees the toast vanish at the timeout
 // because it is aria-hidden; here the toast stays mounted for the 300ms exit
-// hold, so the same contract is asserted across both steps.
+// hold, so the same contract is asserted across both steps. Under NSH 0.9's
+// stricter queries an exiting toast leaves the `role:` tree at the timeout
+// (it is accessibility-hidden while exiting, R-032), while its text stays on
+// screen through the hold — upstream's aria-hidden reading, exactly.
 test("T-013 supports auto-dismiss after the default timeout", async () => {
   const app = await openToast("timeout-default");
 
@@ -123,11 +126,13 @@ test("T-013 supports auto-dismiss after the default timeout", async () => {
 
   await advance(app, DEFAULT_TOAST_TIMEOUT);
 
-  expect(app.shows("role:alert")).toBe(true);
+  expect(app.count("role:alert")).toBe(0);
+  expect(app.shows("text:Auto dismiss")).toBe(true);
 
   await settleExit(app);
 
   expect(app.count("role:alert")).toBe(0);
+  expect(app.shows("text:Auto dismiss")).toBe(false);
 });
 
 // heroui/packages/react/tests/components/toast/toast.test.tsx:255
@@ -200,11 +205,18 @@ test("T-018 calls each onClose at dismissal and removes all toasts after clear",
 
   expect(callsOf(app, "onCloseA")).toHaveLength(1);
   expect(callsOf(app, "onCloseB")).toHaveLength(1);
-  expect(app.count("role:alert")).toBe(2);
+  // Both toasts are exiting at once: hidden from assistive technology (R-032,
+  // so 0.9's `role:` queries count none) while their text stays painted
+  // through the exit hold.
+  expect(app.count("role:alert")).toBe(0);
+  expect(app.shows("text:First")).toBe(true);
+  expect(app.shows("text:Second")).toBe(true);
 
   await settleExit(app);
 
   expect(app.count("role:alert")).toBe(0);
+  expect(app.shows("text:First")).toBe(false);
+  expect(app.shows("text:Second")).toBe(false);
   expect(callsOf(app, "onCloseA")).toHaveLength(1);
   expect(callsOf(app, "onCloseB")).toHaveLength(1);
 });
@@ -292,7 +304,9 @@ test("T-046 should be described by its toast description", async () => {
 // kobalte/packages/core/src/toast/toast.test.tsx:172
 // Ported (port sheet T-047): upstream's two `expect` calls are the live "still
 // there" and a commented-out "gone"; both are live here, with the exit hold
-// between them.
+// between them. NSH 0.9 reads the exiting toast out of the `role:` tree at the
+// timeout itself (accessibility-hidden while exiting, R-032), so "still there"
+// is the painted text and "gone" covers both channels.
 test("T-047 should close after duration", async () => {
   const app = await openToast("timed");
 
@@ -300,11 +314,15 @@ test("T-047 should close after duration", async () => {
 
   await advance(app, 1000);
 
-  expect(app.shows("role:alert")).toBe(true);
+  // At the timeout the toast is exiting: hidden from assistive technology
+  // (R-032, upstream's aria-hidden) but still painted through the exit hold.
+  expect(app.count("role:alert")).toBe(0);
+  expect(app.shows("text:Timed")).toBe(true);
 
   await settleExit(app);
 
   expect(app.count("role:alert")).toBe(0);
+  expect(app.shows("text:Timed")).toBe(false);
 });
 
 // kobalte/packages/core/src/toast/toast.test.tsx:226
@@ -404,11 +422,16 @@ test("T-055 renders correctly", async () => {
 // kobalte/packages/core/src/toast/toast.test.tsx:482
 // Rewritten port (port sheet T-059): Kobalte's `limit` hides nothing, HeroUI
 // renders everything and hides only what is past maxVisibleToasts, so four
-// toasts stay in the tree.
+// toasts stay in the tree. The fourth is accessibility-hidden past the cap
+// (R-032), so under NSH 0.9's `role:` queries exactly the visible three count
+// while all four texts still paint.
 test("T-059 should not show more toasts than the limit at the same time", async () => {
   const app = await openToast("maxvisible-three");
 
-  expect(app.count("role:alert")).toBe(4);
+  expect(app.count("role:alert")).toBe(3);
+  for (const index of [0, 1, 2, 3]) {
+    expect(app.shows(`text:Toast ${index}`)).toBe(true);
+  }
 });
 
 // kobalte/packages/core/src/toast/toast.test.tsx:510

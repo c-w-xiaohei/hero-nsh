@@ -50,7 +50,13 @@ test("T-002 should expose the header, seven weekday labels, day cells and headin
   const app = await openScenario("range-calendar/default", { locale: "en-US" });
 
   expect(app.shows("text:August 2026")).toBe(true);
-  expect(app.count("role:columnheader")).toBe(7);
+  // The seven weekday labels paint; the count reads text: because NSH 0.9's
+  // `role:` queries skip the accessibility-hidden header row (hidden by
+  // design, upstream's thead is aria-hidden too — port sheet §3).
+  expect(
+    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].filter((day) => app.shows(`text:${day}`)),
+  ).toHaveLength(7);
+  expect(app.count("role:columnheader")).toBe(0);
   expect(app.count("role:cell")).toBe(42);
   expect(app.shows("role:grid[/Trip dates/]")).toBe(true);
   expect(app.shows("role:button[/^Previous$/]")).toBe(true);

@@ -233,12 +233,17 @@ describe("color-input-group mobile", () => {
       // therefore one of two exact shapes — anything else typed or
       // leaked on either host still fails.
       const keyPresses = callsOf(app, "onKeyPress");
+      // NSH 0.9 documents two more fields on iOS payloads — `start`/`end`,
+      // the UTF-16 range the edit replaces — so the exact-shape assertion
+      // reads the `key` channel only; the full sequence shape below still
+      // fails on anything extra typed or leaked on either host.
+      const keys = keyPresses.map((call) => (call[0] as { key?: string })?.key);
       if (keyPresses.length === 4) {
-        expect(keyPresses[0]).toEqual([{ key: "#abcdef" }]);
+        expect(keys[0]).toBe("#abcdef");
       } else {
         expect(keyPresses).toHaveLength(3);
       }
-      expect(keyPresses.slice(-3)).toEqual([[{ key: "x" }], [{ key: "y" }], [{ key: "z" }]]);
+      expect(keys.slice(-3)).toEqual(["x", "y", "z"]);
     }
   }, 120_000);
 

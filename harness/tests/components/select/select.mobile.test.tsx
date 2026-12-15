@@ -653,12 +653,15 @@ describe("select mobile", () => {
     await alias.press("role:option[Texas]");
     expect(callsOf(alias, "selectionChange")).toEqual([["texas"]]);
 
-    // disallowEmptySelection keeps the selection non-empty on re-press.
+    // disallowEmptySelection keeps the selection non-empty on re-press. The
+    // ✓ reads as a bare text: — the ItemIndicator view is accessibility-
+    // hidden by design (a decorative marker), so NSH 0.9's `role:` queries
+    // skip it and `role:listbox >> text:✓` can never match.
     const disallow = await openSelect("items-disallow-empty");
     await disallow.press("id:select-trigger");
     await disallow.press("role:option[Two]");
     expect(select.triggerShows(disallow, "Two")).toBe(true);
-    expect(disallow.shows("role:listbox >> text:✓")).toBe(true);
+    expect(disallow.shows("text:✓")).toBe(true);
 
     // disabledKeys: the row is inert.
     const disabledKeys = await openSelect("items-disabled-keys");

@@ -205,7 +205,12 @@ for (const variant of FULL_HEIGHT) {
     // No usable snap point: the panel takes as much height as it can and the
     // Body becomes the scroller (G-001 shows a content-sized panel when the
     // content is short; with 50 rows the `max-h-[calc(100%-2rem)]` cap applies).
-    expect(layout(app, "content").height).toBeGreaterThan(HEIGHT * 0.9);
+    // Measured against the viewport the host actually grants, not the
+    // requested HEIGHT: since NSH 0.9 a Windows test window that does not fit
+    // the work area is clamped (656 = 688 − 2rem at 768 requested), and both
+    // `windowSize()` and the cap follow the granted size. T-015/T-016/T-017
+    // already measure this way.
+    expect(layout(app, "content").height).toBeGreaterThan(viewport(app).height * 0.9);
     await app.scroll("id:body", 200);
     expect(app.shows("role:button[Done]")).toBe(true);
   });

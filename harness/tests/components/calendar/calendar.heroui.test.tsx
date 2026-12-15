@@ -42,7 +42,13 @@ test("T-002 should expose the header, seven weekday labels, day cells and headin
   expect(
     app.shows("role:button[/^Previous$/]") && app.shows("role:button[/^Next$/]"),
   ).toBe(true);
-  expect(app.count("role:columnheader")).toBe(7);
+  // The seven weekday labels paint; the count is a text: count because NSH
+  // 0.9's `role:` queries skip the header row, which is accessibility-hidden
+  // by design (upstream's thead is aria-hidden too — port sheet §3, R-006).
+  expect(
+    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].filter((day) => app.shows(`text:${day}`)),
+  ).toHaveLength(7);
+  expect(app.count("role:columnheader")).toBe(0);
   expect(app.count("role:cell")).toBeGreaterThan(0);
   expect(app.shows("text:August 2026")).toBe(true);
 });
@@ -105,7 +111,13 @@ test("T-007 should block day selection when disabled", async () => {
 test("T-008 should render a weekday header and day cells in day view", async () => {
   const app = await openScenario("calendar/day-view", { locale: "en-US" });
 
-  expect(app.count("role:columnheader")).toBe(7);
+  // Same weekday-header reading as T-002: the labels paint (text:), and the
+  // accessibility-hidden header row reports no columnheader to 0.9's stricter
+  // role: queries.
+  expect(
+    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].filter((day) => app.shows(`text:${day}`)),
+  ).toHaveLength(7);
+  expect(app.count("role:columnheader")).toBe(0);
   expect(dayLayouts(app).slice(0, 7).map((cell) => cell.name)).toEqual([
     "day-2026-08-09",
     "day-2026-08-10",

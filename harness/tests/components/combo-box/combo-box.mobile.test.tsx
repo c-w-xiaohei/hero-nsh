@@ -704,16 +704,23 @@ describe("combo-box mobile", () => {
     // focus traversal is a focus-capable-host channel ios/android reject.
 
     // Outside press is the commit-close channel: the text resets to the
-    // selection-derived value and `onOpenChange(false)` lands once.
+    // selection-derived value and `onOpenChange(false)` lands once. Presence
+    // reads the painted rows (`text:`), never `role:listbox` — the field's
+    // list is accessibility-hidden while the field is closed (port sheet §5,
+    // third change), so 0.9's stricter `role:` queries report false both for
+    // a closed layer and for a presented one whose field never opened.
     const outside = await openCombo("outside", {});
     await outside.press("id:combo-box-trigger");
     await outside.waitFor("role:listbox");
     await outside.clock!.runFor(60);
     await outside.type("id:combo-box-input", "pa");
     await outside.clock!.runFor(60);
+    // "pa" keeps Panda and filters the rest out — Panda painted here proves
+    // the open layer, so its absence after the press is the close itself.
+    expect(outside.shows("text:Panda")).toBe(true);
     await outside.press("id:outside");
     await settle(outside);
-    expect(outside.shows("role:listbox")).toBe(false);
+    expect(outside.shows("text:Panda")).toBe(false);
     expect(callsOf(outside, "openChange")).toEqual([[true, "manual"], [false, null]]);
     // Registered gap (Android host): an outside press on the non-modal
     // overlay dismisses it natively — `onPressOutside` never reaches
@@ -729,51 +736,59 @@ describe("combo-box mobile", () => {
     }
 
     // focusReturnPending: the Enter commit's own blur/focus pair must not
-    // reopen the list — it stays closed through the settle window.
+    // reopen the list — it stays closed through the settle window. Presence
+    // reads the painted row texts, not `role:listbox`: a ComboBox list the
+    // field owns is accessibility-hidden while the field is closed (port
+    // sheet §5, third change), so 0.9's stricter `role:` queries cannot
+    // tell an open layer from a closed one here.
     const commit = await openCombo("b-mobile", {});
     await commit.press("id:combo-box-trigger");
     await commit.waitFor("role:listbox");
+    expect(commit.shows("text:Panda")).toBe(true);
     await commit.type("id:combo-box-input", "dog");
     await commit.clock!.runFor(80);
     await commit.keyboard.press("arrowdown");
     await commit.clock!.runFor(50);
     await commit.keyboard.press("enter");
     await settle(commit, 300);
-    expect(commit.shows("role:listbox")).toBe(false);
+    expect(commit.shows("text:Panda")).toBe(false);
     expect(callsOf(commit, "openChange")).toEqual([[true, "manual"], [false, null]]);
 
     // ownsState: a Popover given its own `isOpen` ignores the root's
     // trigger — the trigger toggles the field's state but the layer stays
     // where the prop put it, and the popover's own `onOpenChange` still
-    // reports user closes.
+    // reports user closes. The same hidden-from-AT reading applies: the
+    // field never opened, so the list is invisible to `role:` even while
+    // the controlled prop keeps the layer presented, and presence is the
+    // painted rows.
     const owned = await openCombo("b-exit", { ownopen: "0" });
-    expect(owned.shows("role:listbox")).toBe(false);
+    expect(owned.shows("text:Cat")).toBe(false);
     await owned.press("id:combo-box-trigger");
     await owned.clock!.runFor(120);
-    expect(owned.shows("role:listbox")).toBe(false);
+    expect(owned.shows("text:Cat")).toBe(false);
     expect(callsOf(owned, "ownOpenChange")).toHaveLength(0);
 
     // ownsState open + outside press: the popover reports its own close
     // but stays mounted-open because the controlled prop has not moved.
     const ownOpen = await openCombo("b-exit", {});
-    expect(ownOpen.shows("role:listbox")).toBe(true);
+    expect(ownOpen.shows("text:Cat")).toBe(true);
     await ownOpen.press("id:outside");
     await ownOpen.clock!.runFor(120);
     expect(callsOf(ownOpen, "ownOpenChange")).toEqual([[false]]);
-    expect(ownOpen.shows("role:listbox")).toBe(true);
+    expect(ownOpen.shows("text:Cat")).toBe(true);
     await ownOpen.host.send("combo.close");
     await settle(ownOpen);
-    expect(ownOpen.shows("role:listbox")).toBe(false);
+    expect(ownOpen.shows("text:Cat")).toBe(false);
 
     // isExiting retains the mount through the exit; shouldSkipAnimation
     // unmounts at once; reopening re-presents.
     const held = await openCombo("b-exit", { hold: "1" });
     await held.host.send("combo.close");
     await settle(held);
-    expect(held.shows("role:listbox")).toBe(true);
+    expect(held.shows("text:Cat")).toBe(true);
     await held.host.send("combo.reopen");
     await held.clock!.runFor(80);
-    expect(held.shows("role:listbox")).toBe(true);
+    expect(held.shows("text:Cat")).toBe(true);
   }, 120_000);
 
   test("M-014 baseline sample: exit paths, modal underlay, kb gate and field texts", async () => {
