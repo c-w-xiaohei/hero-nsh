@@ -216,6 +216,22 @@ describe("select mobile", () => {
       await app.press("id:select-trigger");
     }
     await app.waitFor("role:listbox", { state: "gone" });
+    // Android: the `role:` read goes "gone" the moment the exit begins (the
+    // closing carrier is accessibility-hidden at once), while the carrier's
+    // overlay stays mounted through the exit hold and swallows the next
+    // press. `id:sel-pop-panel` unmounts when the exit ends, so wait for
+    // that before pressing the flow reader — a swallowed press here is what
+    // the first 0.9 run reported (the `ctx-channels` wait timed out).
+    if (hostOs(app) === "android") {
+      await app.clock!.runFor(400);
+      try {
+        await app.waitUntil(() => app.count("id:sel-pop-panel") === 0);
+      } catch (error) {
+        throw new Error(
+          `M-002 android close settle: panel=${app.count("id:sel-pop-panel")} listbox=${app.count("role:listbox")} openChange=${JSON.stringify(callsOf(app, "openChange"))} (${String(error)})`,
+        );
+      }
+    }
     await app.press("id:ctx-sample");
     await app.waitUntil(() => callsOf(app, "ctx-channels").length > 0);
     const channels = lastOf<CtxState>(app, "ctx-channels");
