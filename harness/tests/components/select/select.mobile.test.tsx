@@ -187,11 +187,34 @@ describe("select mobile", () => {
     // carrier's underlay swallows every flow press into "dismiss" on every
     // host, and on Android an in-popover copy has no native view at all
     // (the popover unit's registered overlay-registry gap). The read
-    // therefore runs after closing: a second press on the covered trigger
-    // lands on the underlay on the modal carriers, and the trigger's own
-    // toggle takes the same close on the hosts that hit-test the logical
-    // tree — either way `ctx-channels` reports the post-press state.
-    await app.press("id:select-trigger");
+    // therefore runs after closing — and the close path forks by host
+    // (the popover unit's `hostOs` convention, M-017's precedent):
+    //
+    // - Non-Android: a second press on the covered trigger. It lands on
+    //   the underlay on the modal carriers, and the trigger's own toggle
+    //   takes the same close on the hosts that hit-test the logical tree.
+    // - Android: Escape. Since NSH 0.9 (upstream #3872's sibling-occlusion
+    //   protection — `Box.coverAt`/`covered`, absent in 0.7.1), a DOWN
+    //   landing on the covered trigger is evaporated by `covered()`, and
+    //   `press_outside` is suppressed because the hit path contains the
+    //   anchor/overlay; the underlay's `onPress` is inert by design. The
+    //   second trigger press therefore produces zero events and can never
+    //   close the popover on Android (CI job 152269556966: this wait timed
+    //   out at 15.2 s with zero state change). That is 0.9's intentional
+    //   occlusion semantics, not a defect in this repo — the port's close
+    //   chain (underlay + `press_outside`) matches upstream's model — so
+    //   the test closes through a path the platform still reaches: Escape,
+    //   proven intact on the same Android job by M-018 (the outside-press
+    //   chain is equally intact but this case mounts no `outside` view).
+    //
+    // The verbatim-chain assertions above (events order, a single
+    // `openChange(true)`, every seam channel at rest) complete before the
+    // popover closes and are identical on both branches.
+    if (hostOs(app) === "android") {
+      await app.keyboard.press("escape");
+    } else {
+      await app.press("id:select-trigger");
+    }
     await app.waitFor("role:listbox", { state: "gone" });
     await app.press("id:ctx-sample");
     await app.waitUntil(() => callsOf(app, "ctx-channels").length > 0);

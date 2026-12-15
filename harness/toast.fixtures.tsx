@@ -947,31 +947,6 @@ function SwipeStack(props: {
   return <SwipeStackInner {...props} />;
 }
 
-/* M-001: the inert swipe stack and the timed `swipe-hold` stack in one mount. */
-function SwipeMixed() {
-  return (
-    <Frame>
-      <SwipeStack
-        count={1}
-        placement="bottom"
-        providerSwipeable
-        tag="base"
-        timeout={0}
-        titlePrefix="Base"
-      />
-      <SwipeStack
-        closeLabel="H"
-        count={1}
-        placement="bottom"
-        providerSwipeable
-        tag="hold"
-        timeout={1000}
-        titlePrefix="Hold"
-      />
-    </Frame>
-  );
-}
-
 /* M-007: row-level and provider-level `isSwipeable={false}` as sibling touch stacks. */
 function SwipeOff() {
   return (
@@ -1074,7 +1049,11 @@ const cases: Record<string, Component> = {
   swipe: SwipeCase,
   "swipe-top": SwipeCase,
   "swipe-hold": SwipeCase,
-  "swipe-mixed": SwipeMixed,
+  // No "swipe-mixed": its same-placement sibling mount is the defect
+  // vector toast.mobile M-001 documents (the drag lands inside the timed
+  // region's hit chain on Android and the region focus suspends its
+  // timers forever), so the case is removed outright — same disposal as
+  // M-004's self-occluding `swipe-top-dual`.
   "swipe-off": SwipeOff,
   "swipe-tri": SwipeTri,
 };

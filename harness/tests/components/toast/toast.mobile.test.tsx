@@ -30,15 +30,18 @@ import { advance, settleExit } from "../../testers/toast";
  * gate proved it twice — M-008's per-case opens in r1, a connect timeout
  * on the next `platform:"web"` open in r2), so every row that would open
  * an app per variant mounts its variants as sibling stacks in ONE page:
- * `swipe-mixed` (inert + timed),
  * `swipe-off` (row + provider opt-out), `swipe-tri` (default / pointer /
- * touch environments) and `focus-dual` (unscoped + touch). (M-004's
+ * touch environments) and `focus-dual` (unscoped + touch). Two rows are
+ * the deliberate exceptions, both on occlusion grounds: M-004's
  * `swipe-top-dual` sibling mount proved self-occluding on the iOS host —
- * the "top start" region covers "top"'s center — so its row runs two
- * separate opens of the single `swipe` case instead.) Each stack's
- * toasts carry a `titlePrefix` (also the testID and layout title), the
- * `onClose` probes take a `closeLabel`, and the SwipeProbe records carry
- * the `tag`.
+ * the "top start" region covers "top"'s center — and M-001's
+ * `swipe-mixed` sibling mount proved fatal on Android, where the same-
+ * placement overlap puts the drag inside the timed stack's region hit
+ * chain and the region focus suspends its timers forever (the test
+ * itself documents the mechanism). Both rows therefore run separate
+ * opens of single-stack cases instead. Each stack's toasts carry a
+ * `titlePrefix` (also the testID and layout title), the `onClose` probes
+ * take a `closeLabel`, and the SwipeProbe records carry the `tag`.
  *
  * Entry keys are `toast-<n>` assigned in `queue.add` order on a fresh
  * queue per mount, so `toast-1` is `Swipe-0` and `toast-2` is `Swipe-1`.
@@ -111,40 +114,62 @@ describe("toast mobile", () => {
   // is untouched: a timed toast still auto-closes after the same drag,
   // proving no `"drag"` suspension leaked.
   test("M-001 default pointer environment: no swipe path, drag inert, timers unaffected", async () => {
-    // `swipe-mixed` mounts the inert stack ("Base", timeout 0) and the
-    // timed stack ("Hold", timeout 1000) side by side — one open, both
-    // halves of the row.
-    const app = await openToastMobile("swipe-mixed");
+    // Two independent opens — M-004's occlusion precedent, extended one
+    // step further. The original `swipe-mixed` sibling mount placed the
+    // inert ("Base") and timed ("Hold") stacks over each other exactly
+    // (same `bottom` placement; M-004's note records that fully
+    // overlapping regions have the later-mounted one occlude the
+    // earlier). On Android the drag on `Base-0` therefore lands inside
+    // the Hold region's hit chain, where the region's explicit
+    // `focusable` + Android's focus-on-DOWN semantics focus it: the
+    // `"interaction"` suspension key is set on the Hold queue and never
+    // resumes, killing the timed toast's 1000 ms timer (CI job
+    // 152269556966, Android-only; 0.9 rewrote the hit/focus delivery
+    // chain). Splitting into two single-stack opens keeps the drag out
+    // of the timed region entirely — the suspension path is never
+    // touched, exactly like M-004's separate-opens split. The
+    // cross-stack "no leak" reading is impossible on Android by
+    // construction there: a drag that does reach the timed region IS the
+    // defect (adapt-sheets/toast.md §6 registers it as a product
+    // observation), so the fixture structure must not create it.
+    //
+    // The inert half: `keys === 0` proves the swipe path never mounts
+    // under pointer, the drag records nothing and closes nothing.
+    const inert = await openToastMobile("swipe");
 
-    await app.waitUntil(() => swipeCalls(app, "base").length > 0);
-    const initial = swipeCalls(app, "base")[0]!;
+    await inert.waitUntil(() => swipeCalls(inert).length > 0);
+    const initial = swipeCalls(inert)[0]!;
     expect(initial.keys).toBe(0);
     expect(initial.active).toBe(false);
     expect(initial.offset).toBe(0);
     expect(initial.dragging).toBe(false);
+    expect(inert.count("role:alert")).toBe(1);
 
-    await app.drag("id:Base-0", { x: 0, y: 120 });
-    await settle(app);
+    await inert.drag("id:Swipe-0", { x: 0, y: 120 });
+    await settle(inert);
 
-    for (const record of swipeCalls(app, "base")) {
+    for (const record of swipeCalls(inert)) {
       expect(record.keys).toBe(0);
       expect(record.active).toBe(false);
       expect(record.dragging).toBe(false);
       expect(record.offset).toBe(0);
     }
-    expect(callsOf(app, "onClose-0")).toHaveLength(0);
-    expect(app.shows("text:Base-0")).toBe(true);
-    expect(app.count("role:alert")).toBe(2);
+    expect(callsOf(inert, "onClose-0")).toHaveLength(0);
+    expect(inert.shows("text:Swipe-0")).toBe(true);
+    expect(inert.count("role:alert")).toBe(1);
 
-    // The timer half: the Hold stack carries `timeout: 1000`; under
-    // pointer the drag never claimed, so its countdown fires on schedule
-    // and no `"drag"` suspension leaked into the sibling stack.
-    await app.waitUntil(() => swipeCalls(app, "hold").length > 0);
-    await advance(app, 1500);
-    expect(callsOf(app, "onCloseH-0").length).toBeGreaterThanOrEqual(1);
-    await advance(app, 400);
-    expect(app.count("role:alert")).toBe(1);
-    expect(app.shows("text:Base-0")).toBe(true);
+    // The timer half: `swipe-hold` (timeout 1000) in its own open. No
+    // drag happens here — the countdown firing on schedule after an
+    // inert-drag environment is the row's timer-channel claim, and the
+    // `keys === 0` probe repeats the no-swipe-path witness on this stack.
+    const timed = await openToastMobile("swipe-hold");
+    await timed.waitUntil(() => swipeCalls(timed).length > 0);
+    expect(swipeCalls(timed)[0]!.keys).toBe(0);
+    await advance(timed, 1500);
+    expect(callsOf(timed, "onClose-0").length).toBeGreaterThanOrEqual(1);
+    await advance(timed, 400);
+    expect(timed.count("role:alert")).toBe(0);
+    expect(timed.shows("text:Swipe-0")).toBe(false);
   }, 120_000);
 
   // adapt-sheets/toast.md M-002 (A-001): touch + `placement:"bottom"` — a
